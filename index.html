@@ -1,0 +1,162 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CHICHOKE GAME</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#171717;color:white;font-family:Arial;text-align:center}
+h2{color:#ffc66d;margin:14px}
+#players{display:flex;justify-content:space-around;flex-wrap:wrap;gap:8px;padding:8px}
+.player{padding:9px 14px;border-radius:10px;background:#292929}
+#board{width:min(94vw,440px);aspect-ratio:1;margin:12px auto;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);background:#98602e;border:7px solid #603819;border-radius:8px;gap:3px;padding:4px}
+.cell{background:#f1d49a;border:1px solid #8a5528;display:flex;align-items:center;justify-content:center;position:relative;font-size:20px}
+.safe{background:#f5c66d;color:#b32323;font-weight:bold}
+.center{background:#603819;color:white;font-size:25px}
+.arrow{color:#245cbd;font-size:21px}
+.token{width:25px;height:25px;border-radius:50%;border:3px solid white;box-shadow:0 2px 5px #333;position:absolute;cursor:pointer}
+.red{background:#e53935}.blue{background:#1976d2}.green{background:#26a269}.yellow{background:#fbc02d}
+#controls{padding:12px}
+button,select{padding:12px 18px;border:0;border-radius:9px;font-size:16px;margin:5px}
+button{background:#ffb52e;color:#222;font-weight:bold}
+#seeds{font-size:30px;letter-spacing:8px;margin:12px}
+#message{color:#ffd27a;min-height:30px;padding:8px}
+</style>
+</head>
+<body>
+<h2>🎲 CHICHOKE GAME</h2>
+<div id="players">
+<div class="player">🔴 लाल</div><div class="player">🔵 निळा</div>
+<div class="player">🟢 हिरवा</div><div class="player">🟡 पिवळा</div>
+</div>
+<select id="mode" onchange="startGame()">
+<option value="2">2 Players</option>
+<option value="4">4 Players</option>
+</select>
+<div id="board"></div>
+<div id="controls">
+<button onclick="toss()">TOSS करा</button>
+<div id="seeds">⚪ ⚫ ⚪ ⚫</div>
+<div id="message">Toss करा आणि तुमची सोंगटी निवडा.</div>
+</div>
+<script>
+const colors=["red","blue","green","yellow"];
+const names=["लाल","निळा","हिरवा","पिवळा"];
+const outer=[0,1,2,3,4,9,14,19,24,23,22,21,20,15,10,5];
+const inner=[6,7,8,13,18,17,16,11];
+const safe=[2,10,14,22,12];
+let cells=[],pieces=[],turn=0,players=2,score=0,bonus=false,canMove=false;
+let selected=null;
+
+function startGame(){
+ players=+document.getElementById("mode").value;
+ turn=0;score=0;bonus=false;canMove=false;
+ pieces=[];
+ for(let p=0;p<players;p++){
+  for(let i=0;i<4;i++)pieces.push({p,i,step:-1,done:false});
+ }
+ draw();
+ document.getElementById("message").innerText="लाल खेळाडू, Toss करा!";
+ document.getElementById("seeds").innerText="⚪ ⚫ ⚪ ⚫";
+}
+function draw(){
+ const board=document.getElementById("board");board.innerHTML="";
+ cells=[];
+ for(let n=0;n<25;n++){
+  let c=document.createElement("div");c.className="cell";
+  if(safe.includes(n)){c.classList.add("safe");c.innerText="✕"}
+  if(n===12){c.classList.add("center");c.innerText="★"}
+  if([2,14].includes(n))c.innerHTML="✕";
+  if(n===7)c.innerHTML="↑";
+  if(n===17)c.innerHTML="↓";
+  if(n===11)c.innerHTML="←";
+  if(n===13)c.innerHTML="→";
+  c.id="c"+n;board.appendChild(c);cells.push(c);
+ }
+ pieces.forEach((g,index)=>{
+  if(g.done)return;
+  let pos;
+  if(g.step<0){
+   pos=[0,4,20,24][g.p];
+  }else{
+   pos=getPosition(g);
+  }
+  let token=document.createElement("div");
+  token.className="token "+colors[g.p];
+  token.style.left=(g.i%2?55:12)+"%";
+  token.style.top=(Math.floor(g.i/2)?55:12)+"%";
+  token.onclick=()=>movePiece(index);
+  cells[pos].appendChild(token);
+ });
+}
+function getPosition(g){
+ if(g.step<16){
+  let offset=[0,4,8,12][g.p];
+  return outer[(g.step+offset)%16];
+ }
+ if(g.step<24){
+  return inner[(g.step-16)%8];
+ }
+ return 12;
+}
+function toss(){
+ if(canMove){document.getElementById("message").innerText="आधी सोंगटी निवडा!";return}
+ let whites=0,faces=[];
+ for(let i=0;i<4;i++){
+  let w=Math.random()<.5; if(w)whites++;
+  faces.push(w?"⚪":"⚫");
+ }
+ document.getElementById("seeds").innerText=faces.join(" ");
+ score=whites===0?8:whites;
+ bonus=(score===4||score===8);
+ canMove=true;
+ document.getElementById("message").innerText=names[turn]+" खेळाडू: "+score+" घरांची चाल. सोंगटी निवडा.";
+}
+function movePiece(index){
+ if(!canMove)return;
+ let g=pieces[index];
+ if(g.p!==turn){document.getElementById("message").innerText="तुमची सोंगटी निवडा!";return}
+ if(g.done)return;
+ if(g.step===-1){
+  if(score!==1&&score!==4&&score!==8){
+   document.getElementById("message").innerText="सोंगटी बाहेर काढण्यासाठी 1, 4 किंवा 8 लागेल.";
+   return;
+  }
+  g.step=0;
+ }else{
+  if(g.step+score>24){
+   document.getElementById("message").innerText="मध्यभागी जाण्यासाठी अचूक Toss पाहिजे.";
+   return;
+  }
+  g.step+=score;
+ }
+ if(g.step===24){
+  g.done=true;
+  let won=pieces.filter(x=>x.p===g.p&&x.done).length;
+  if(won===4){document.getElementById("message").innerText=names[g.p]+" खेळाडू जिंकला! 🏆";canMove=false;draw();return}
+ }
+ capture(g);
+ draw();
+ canMove=false;
+ if(!bonus){turn=(turn+1)%players}
+ bonus=false;
+ document.getElementById("message").innerText=names[turn]+" खेळाडू, Toss करा!";
+}
+function capture(g){
+ if(g.step<0||g.step>=16)return;
+ let pos=getPosition(g);
+ if(safe.includes(pos))return;
+ pieces.forEach(other=>{
+  if(other.p!==g.p&&!other.done&&other.step>=0&&other.step<16&&getPosition(other)===pos){
+   other.step=-1;
+   document.getElementById("message").innerText="सोंगटी मारली! पुन्हा Toss करा.";
+   bonus=true;
+  }
+ });
+}
+startGame();
+</script>
+</body>
+</html>
