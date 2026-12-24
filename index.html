@@ -1,1 +1,191 @@
 
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHICHOKE GAME</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#062d2a;color:white;font-family:Arial;text-align:center}
+header{padding:15px;font-size:27px;font-weight:900;color:#ffe18a;letter-spacing:2px}
+.controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+button,select{padding:11px;border:0;border-radius:8px;font-weight:bold}
+button{background:#f5c84c;color:#172b27}
+#game{width:min(94vw,440px);margin:15px auto}
+.players{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.player{height:48px;border:2px solid #ffffff55;border-radius:7px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:bold}
+.green{background:#477d30}.blue{background:#1765a0}
+.red{background:#a83c35}.yellow{background:#a18b28}
+#board{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;background:#d4e6d8;border:5px solid #d4e6d8;border-radius:5px;aspect-ratio:1}
+.cell{background:#174e48;display:flex;align-items:center;justify-content:center;position:relative;flex-wrap:wrap;min-width:0}
+.path{background:#174e48;border:1px solid #b8d6c8}
+.safe{background:#245b50}
+.home0{background:#438b35}.home1{background:#1674b8}
+.home2{background:#b53c36}.home3{background:#c5a72e}
+.center{background:conic-gradient(#e5bd35 0 25%,#248bca 0 50%,#df5147 0 75%,#4c9c3c 0)}
+.star{font-size:21px;color:white}
+.arrow{font-size:25px;font-weight:bold}
+.token{width:27px;height:27px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 5px #111;cursor:pointer;display:flex;align-items:center;justify-content:center;color:white;font-size:10px;font-weight:bold;margin:1px}
+#dicebox{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px}
+.seed{background:#f5c84c;color:#31240a;border-radius:8px;padding:12px 8px;font-size:23px;min-width:40px}
+#message{padding:10px;font-weight:bold;min-height:42px}
+#roll{font-size:18px;padding:14px 28px}
+.small{font-size:12px;color:#c5d9d1;margin:8px}
+</style>
+</head>
+<body>
+<header>🏆 CHICHOKE</header>
+
+<div class="controls">
+<select id="mode" onchange="newGame()">
+<option value="2">2 Players</option>
+<option value="4">4 Players</option>
+</select>
+<button onclick="newGame()">NEW GAME</button>
+</div>
+
+<div id="game">
+<div class="players">
+<div class="player green">🟢 PLAYER 3</div>
+<div class="player blue">🔵 PLAYER 2</div>
+</div>
+
+<div id="board"></div>
+
+<div class="players" style="margin-top:8px">
+<div class="player red">🔴 PLAYER 1</div>
+<div class="player yellow">🟡 PLAYER 4</div>
+</div>
+</div>
+
+<div id="message">कवड्या टाकून खेळ सुरू करा!</div>
+<div id="dicebox">
+<div class="seed" id="d1">●</div>
+<div class="seed" id="d2">●</div>
+<div class="seed" id="d3">●</div>
+<div class="seed" id="d4">●</div>
+</div>
+<button id="roll" onclick="rollDice()">🐚 कवड्या टाका</button>
+<div class="small">तुमची गोटी निवडा आणि चाल खेळा.</div>
+
+<script>
+const colors=["#e53935","#1976d2","#43a047","#fbc02d"];
+const names=["लाल","निळा","हिरवा","पिवळा"];
+const route=[
+[0,0],[0,1],[0,2],[0,3],[0,4],
+[1,4],[2,4],[3,4],[4,4],
+[4,3],[4,2],[4,1],[4,0],
+[3,0],[2,0],[1,0]
+];
+const safe=[2,4,6,8,10,12,14,15];
+const inner=[[1,1],[1,2],[1,3],[2,3],[3,3],[3,2],[3,1],[2,1],[2,2]];
+const startOffsets=[0,4,8,12];
+let players=[],turn=0,value=null,extra=false;
+
+function newGame(){
+let n=+document.getElementById("mode").value;
+players=Array.from({length:n},()=>({
+tokens:Array.from({length:4},()=>({step:0,inside:false,done:false})),
+captured:false
+}));
+turn=0;value=null;extra=false;
+draw();
+msg(names[turn]+" खेळाडूची पाळी!");
+document.getElementById("roll").disabled=false;
+}
+function msg(t){document.getElementById("message").innerText=t}
+function draw(){
+let board=document.getElementById("board");
+board.innerHTML="";
+let cells=[];
+for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+let el=document.createElement("div");
+el.className="cell";
+let idx=r*5+c;
+if(r===2&&c===2){el.classList.add("center");el.innerHTML='<span class="star">★</span>'}
+else if((r===0&&c===2)||(r===2&&c===4)||(r===4&&c===2)||(r===2&&c===0)){
+el.classList.add("safe");el.innerHTML='<span class="star">★</span>';
+}else if(route.some(p=>p[0]===r&&p[1]===c)){el.classList.add("path")}
+if(r===1&&c===1)el.classList.add("home0");
+if(r===1&&c===3)el.classList.add("home1");
+if(r===3&&c===3)el.classList.add("home2");
+if(r===3&&c===1)el.classList.add("home3");
+if(r===1&&c===2)el.innerHTML="➜";
+if(r===2&&c===3)el.innerHTML="⬇";
+if(r===3&&c===2)el.innerHTML="⬅";
+if(r===2&&c===1)el.innerHTML="⬆";
+cells.push(el);board.appendChild(el);
+}
+players.forEach((p,pi)=>p.tokens.forEach((t,ti)=>{
+if(t.done)return;
+let rc=t.inside?inner[Math.min(t.step,inner.length-1)]:route[(t.step+startOffsets[pi])%route.length];
+let i=rc[0]*5+rc[1];
+let dot=document.createElement("div");
+dot.className="token";dot.style.background=colors[pi];
+dot.innerText=ti+1;
+dot.onclick=()=>moveToken(pi,ti);
+cells[i].appendChild(dot);
+}));
+}
+function rollDice(){
+if(value!==null){msg("आधी गोटी निवडा!");return}
+let white=0,faces=[];
+for(let i=0;i<4;i++){
+let w=Math.random()<0.5;
+if(w)white++;
+faces.push(w?"⚪":"⚫");
+document.getElementById("d"+(i+1)).innerText=faces[i];
+}
+value=white===0?8:white;
+extra=value===4||value===8;
+msg(names[turn]+" : "+value+" चाल. गोटी निवडा!");
+}
+function moveToken(pi,ti){
+if(pi!==turn||value===null)return;
+let t=players[pi].tokens[ti];
+if(t.done)return;
+let captured=false;
+if(!t.inside){
+t.step+=value;
+if(t.step>=16){
+if(players[pi].captured){t.inside=true;t.step=0}
+else t.step%=16;
+}
+}else{
+t.step+=value;
+if(t.step===inner.length-1)t.done=true;
+else if(t.step>=inner.length){msg("केंद्रात अचूक चाल हवी!");return}
+}
+if(!t.inside&&!t.done){
+let pos=(t.step+startOffsets[pi])%16;
+let rc=route[pos],cell=rc[0]*5+rc[1];
+if(!safe.includes(cell)){
+players.forEach((p,op)=>{
+if(op===pi)return;
+p.tokens.forEach(ot=>{
+if(!ot.inside&&!ot.done&&((ot.step+startOffsets[op])%16)===pos){
+ot.step=0;captured=true;players[pi].captured=true;
+}});
+});
+}
+}
+draw();
+value=null;
+if(players[pi].tokens.every(x=>x.done)){
+msg("🏆 "+names[pi]+" विजेता!");
+document.getElementById("roll").disabled=true;
+return;
+}
+if(extra||captured){
+extra=false;msg(names[pi]+" पुन्हा कवड्या टाका!");
+}else{
+turn=(turn+1)%players.length;
+msg(names[turn]+" खेळाडूची पाळी!");
+}
+}
+newGame();
+</script>
+</body>
+</html>
+
