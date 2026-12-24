@@ -1,1 +1,383 @@
+<!doctype html>
+<html lang="mr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#754018">
+<title>CHICHOKE — चौका बारा</title>
+<style>
+:root{--wood1:#f4c47b;--wood2:#bd702d;--ink:#382012;--paper:#f7dfb5;--red:#ed5148;--blue:#2994e3;--green:#49a546;--yellow:#f1c83c}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#28604f,#102e29 68%,#091d1a);color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;text-align:center;padding:0 10px 24px}
+header{padding:14px 8px 8px;font-weight:1000;font-size:clamp(25px,7vw,36px);letter-spacing:2px;color:#ffe2a0;text-shadow:0 3px 0 #633713,0 5px 10px #0008}
+.subtitle{font-size:12px;color:#d9e6d9;margin:0 0 12px}
+.toolbar{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin:8px auto 12px}
+select,button{font:inherit;font-weight:800;border:0;border-radius:11px;padding:11px 14px}
+select{background:#fff0d1;color:#422614;border:2px solid #b87536}
+button{background:linear-gradient(#ffe08a,#d99a32);color:#3a210e;box-shadow:0 3px 0 #784318;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #784318}
+button:disabled{opacity:.5;cursor:not-allowed}
+#gameWrap{width:min(96vw,520px);margin:0 auto}
+.scoreboard{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 2px 9px}
+.playerCard{display:flex;align-items:center;gap:8px;min-height:43px;padding:6px 9px;background:#143d35;border:1px solid #94b69a88;border-radius:10px;text-align:left;box-shadow:inset 0 1px 4px #0005}
+.playerCard.active{outline:3px solid #ffe08a;background:#285b42}
+.playerCard.off{opacity:.3;filter:grayscale(1)}
+.pdot{height:19px;width:19px;border-radius:50%;border:2px solid #fff;flex:none;box-shadow:0 2px 4px #0007}
+.pname{font-size:12px;font-weight:900;flex:1}
+.pcount{font-size:11px;color:#fbe1ab;white-space:nowrap}
+.boardFrame{padding:clamp(7px,2vw,12px);border-radius:clamp(22px,5vw,36px);background:linear-gradient(135deg,#ffdc9b 0%,#c77a32 18%,#f7c77b 36%,#9a501e 58%,#f4bd6b 78%,#8c451b 100%);box-shadow:0 8px 0 #633516,0 13px 24px #0008,inset 0 2px 5px #fff9,inset 0 -5px 8px #6c351c77}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));aspect-ratio:1/1;overflow:hidden;border:clamp(3px,1vw,5px) solid #623216;border-radius:clamp(14px,3.5vw,25px);background:#f0d09b;box-shadow:inset 0 0 12px #874b1f66}
+.cell{min-width:0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1px;background:linear-gradient(135deg,#ffe8bd,#f1cf97 48%,#f8dcae);border-right:clamp(2px,.65vw,4px) solid #3b2518;border-bottom:clamp(2px,.65vw,4px) solid #3b2518;overflow:hidden}
+.cell:nth-child(5n){border-right:0}.cell:nth-last-child(-n+5){border-bottom:0}
+.cell.safe{background:linear-gradient(140deg,#ffebc6,#f1d3a0)}
+.mark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;user-select:none;font-weight:1000;line-height:1}
+.mark.x{font-size:clamp(32px,9vw,68px);color:#ed5148;text-shadow:0 2px 1px #9a261d,0 4px 4px #6e341d55}
+.mark.arrow{font-size:clamp(27px,7.6vw,55px);color:#238fe0;text-shadow:0 2px 1px #0c5796,0 4px 4px #5b3b2455}
+.tokens{position:relative;z-index:2;display:flex;align-content:center;align-items:center;justify-content:center;flex-wrap:wrap;width:100%;height:100%;padding:2px;gap:2px}
+.token{width:clamp(17px,5vw,29px);height:clamp(17px,5vw,29px);border-radius:50%;border:2px solid #fff;box-shadow:0 2px 4px #3e241a99,inset 0 2px 2px #ffffff88;display:flex;align-items:center;justify-content:center;color:#fff;font-size:clamp(9px,2.4vw,13px);font-weight:1000;cursor:pointer;touch-action:manipulation;position:relative;z-index:3}
+.token.movable{animation:pulse 1s infinite;outline:3px solid #2d9a47;outline-offset:1px}
+.token.selected{outline:3px solid #ffb900;outline-offset:2px;transform:scale(1.12)}
+@keyframes pulse{50%{filter:brightness(1.28);transform:scale(1.08)}}
+.status{margin:12px auto 8px;padding:11px 12px;border-radius:12px;background:#123d34;border:1px solid #a4c5a4;color:#fff4d9;font-weight:800;min-height:46px;display:flex;align-items:center;justify-content:center}
+.tossPanel{width:min(100%,390px);margin:10px auto 0;padding:12px 14px 14px;border-radius:16px;background:linear-gradient(145deg,#245b49,#10352d);border:2px solid #91b99b;box-shadow:0 4px 12px #0005}
+.tossTitle{font-weight:900;color:#ffe6ad;margin-bottom:8px}
+.seeds{display:flex;flex-direction:column;align-items:center;gap:6px;margin:8px auto 10px;min-height:130px}
+.seed{height:25px;width:48px;border-radius:50% 50% 45% 45%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:1000;border:2px solid #c5a477;box-shadow:0 2px 4px #0008;transition:transform .2s}
+.seed.white{background:linear-gradient(#fff,#ded8c8);color:#493c2b}
+.seed.black{background:linear-gradient(#555,#171717);border-color:#888;color:#fff}
+.seed.hidden{background:linear-gradient(#d0a66a,#93602e);color:transparent}
+.seed.flip{animation:flip .45s ease-in-out}
+@keyframes flip{0%{transform:rotateX(0) scale(1)}45%{transform:rotateX(180deg) scale(1.2)}100%{transform:rotateX(360deg) scale(1)}}
+.result{font-size:20px;font-weight:1000;color:#ffe59c;min-height:29px;margin:5px}
+.actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap}
+#rollBtn{font-size:16px;min-width:175px}
+#passBtn{background:linear-gradient(#dce7e0,#aabdb2);color:#16362c;box-shadow:0 3px 0 #506e60}
+.hint{font-size:11px;color:#d8e9dc;line-height:1.5;margin:12px auto 0;max-width:440px}
+@media(max-width:360px){.pname{font-size:10px}.pcount{font-size:10px}.playerCard{padding:5px;gap:5px}.seed{width:43px}}
+</style>
+</head>
+<body>
+<header>CHICHOKE</header>
+<div class="subtitle">चौका बारा • चिंचोके खेळ</div>
+<div class="toolbar">
+  <select id="playerMode" aria-label="खेळाडू निवडा">
+    <option value="2">2 खेळाडू</option>
+    <option value="4" selected>4 खेळाडू</option>
+  </select>
+  <button id="newBtn" type="button">नवीन खेळ</button>
+</div>
+<div id="gameWrap">
+  <div class="scoreboard" id="scoreboard"></div>
+  <div class="boardFrame"><div class="board" id="board" aria-label="चिंचोके खेळाचा पट"></div></div>
+</div>
+<div class="status" id="status">कवड्या टाकण्यासाठी बटण दाबा.</div>
+<section class="tossPanel">
+  <div class="tossTitle">🐚 चिंचोके / कवड्या</div>
+  <div class="seeds" id="seeds" aria-live="polite">
+    <div class="seed hidden">?</div><div class="seed hidden">?</div><div class="seed hidden">?</div><div class="seed hidden">?</div>
+  </div>
+  <div class="result" id="result">चाल: —</div>
+  <div class="actions">
+    <button id="rollBtn" type="button">🐚 कवड्या टाका</button>
+    <button id="passBtn" type="button">चाल सोडा</button>
+  </div>
+</section>
+<div class="hint">कवड्या एकामागोमाग एक उघडतील. चाल मिळाल्यावर तुमची गोटी निवडा. हिरव्या कडेने चमकणाऱ्या गोट्या हलवता येतील.</div>
+<script>
+'use strict';
+
+// फोटोतील 5×5 पटावरील X आणि निळे बाण याच जागी ठेवले आहेत.
+const MARKS = {
+  x: [[0,2],[2,0],[2,2],[2,4],[4,2]],
+  arrows: [
+    [0,3,'↓'], [1,0,'→'], [1,2,'↓'], [2,1,'→'],
+    [2,3,'←'], [3,2,'↑'], [3,4,'←'], [4,1,'↑']
+  ]
+};
+
+// बाहेरील फेरी: पटावरून घड्याळाच्या उलट दिशेने.
+const OUTER = [
+  [0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[4,2],[4,3],
+  [4,4],[3,4],[2,4],[1,4],[0,4],[0,3],[0,2],[0,1]
+];
+
+// प्रत्येक बाजूचा आतला मार्ग फोटोतील बाणांच्या दिशेनुसार केंद्राकडे जातो.
+// क्रम: वरचा, उजवा, खालचा, डावा; खेळाडू क्रमात खालील PLAYER_STARTS वापरले आहेत.
+const INNER_PATHS = {
+  top:    [[0,3],[1,3],[1,2],[2,2]],
+  right:  [[3,4],[3,3],[2,3],[2,2]],
+  bottom: [[4,1],[3,1],[3,2],[2,2]],
+  left:   [[1,0],[1,1],[2,1],[2,2]]
+};
+
+// खेळाडूंची जागा: लाल-खालची, निळा-वरचा, हिरवा-डावी, पिवळा-उजवा.
+const PLAYER_STARTS = [
+  {name:'लाल', color:'#ed5148', start:[4,2], outerIndex:6, inner:'bottom'},
+  {name:'निळा', color:'#2994e3', start:[0,2], outerIndex:14, inner:'top'},
+  {name:'हिरवा', color:'#49a546', start:[2,0], outerIndex:2, inner:'left'},
+  {name:'पिवळा', color:'#d6a91d', start:[2,4], outerIndex:10, inner:'right'}
+];
+const SAFE_KEYS = new Set(MARKS.x.map(([r,c])=>`${r},${c}`));
+let players = [];
+let activePlayer = 0;
+let currentThrow = null;
+let highThrowStreak = 0;
+let tossing = false;
+let gameOver = false;
+
+const $ = id => document.getElementById(id);
+const same = (a,b) => a[0]===b[0] && a[1]===b[1];
+const keyOf = p => `${p[0]},${p[1]}`;
+
+function createPlayers(){
+  const count = Number($('playerMode').value);
+  // 2-player खेळात समोरासमोरचे लाल आणि निळे खेळाडू वापरले जातात.
+  players = PLAYER_STARTS.slice(0,count).map((p,index)=>({
+    ...p,
+    tokens:Array.from({length:4},(_,i)=>({id:i,outerSteps:0,inside:false,innerSteps:0,done:false})),
+    hasCaptured:false,
+    highStreak:0
+  }));
+  // 2-player मध्ये निळा वरचा खेळाडूच राहतो.
+  activePlayer = 0;
+  currentThrow = null;
+  highThrowStreak = 0;
+  tossing = false;
+  gameOver = false;
+}
+
+function tokenPosition(player,token){
+  if(token.done) return [2,2];
+  if(token.inside){
+    if(token.innerSteps===0) return player.start;
+    return INNER_PATHS[player.inner][Math.min(token.innerSteps,4)-1];
+  }
+  const idx = (player.outerIndex + (token.outerSteps % 16)) % 16;
+  return OUTER[idx];
+}
+
+function getScoreText(player){
+  const done = player.tokens.filter(t=>t.done).length;
+  return `${done}/4 केंद्रात`;
+}
+
+function renderScoreboard(){
+  const el=$('scoreboard'); el.innerHTML='';
+  players.forEach((p,i)=>{
+    const card=document.createElement('div');
+    card.className='playerCard'+(i===activePlayer?' active':'');
+    card.innerHTML=`<span class="pdot" style="background:${p.color}"></span><span class="pname">${p.name} खेळाडू</span><span class="pcount">${getScoreText(p)}</span>`;
+    el.appendChild(card);
+  });
+}
+
+function renderBoard(){
+  const board=$('board'); board.innerHTML='';
+  const cells=[];
+  const xSet=new Set(MARKS.x.map(p=>keyOf(p)));
+  const arrowMap=new Map(MARKS.arrows.map(([r,c,a])=>[`${r},${c}`,a]));
+  for(let r=0;r<5;r++){
+    for(let c=0;c<5;c++){
+      const cell=document.createElement('div');
+      cell.className='cell'+(xSet.has(`${r},${c}`)?' safe':'');
+      if(xSet.has(`${r},${c}`)){
+        const mark=document.createElement('div'); mark.className='mark x'; mark.textContent='×'; cell.appendChild(mark);
+      } else if(arrowMap.has(`${r},${c}`)){
+        const mark=document.createElement('div'); mark.className='mark arrow'; mark.textContent=arrowMap.get(`${r},${c}`); cell.appendChild(mark);
+      }
+      const layer=document.createElement('div'); layer.className='tokens';
+      cell.appendChild(layer); cells.push({cell,layer,coord:[r,c]}); board.appendChild(cell);
+    }
+  }
+  const movable=getMovableTokenIds();
+  players.forEach((p,pi)=>p.tokens.forEach((t,ti)=>{
+    if(t.done) return;
+    const pos=tokenPosition(p,t);
+    const target=cells[pos[0]*5+pos[1]].layer;
+    const dot=document.createElement('button');
+    dot.type='button'; dot.className='token'; dot.style.background=p.color;
+    dot.textContent=String(ti+1); dot.setAttribute('aria-label',`${p.name} गोटी ${ti+1}`);
+    if(pi===activePlayer && movable.includes(ti)) dot.classList.add('movable');
+    if(pi===activePlayer && currentThrow && currentThrow.selected===ti) dot.classList.add('selected');
+    dot.addEventListener('click',()=>moveToken(pi,ti));
+    target.appendChild(dot);
+  }));
+  renderScoreboard();
+}
+
+function outerBoundaryFor(token){
+  // आधीची एक पूर्ण फेरी झाल्यावर पुढील सुरुवातीच्या X वर आतल्या मार्गात प्रवेश.
+  return (Math.floor(token.outerSteps/16)+1)*16;
+}
+
+function canMoveToken(player,token,amount){
+  if(token.done) return false;
+  if(token.inside) return token.innerSteps+amount<=4;
+  if(player.hasCaptured){
+    const boundary=outerBoundaryFor(token);
+    if(token.outerSteps+amount>=boundary){
+      const remain=token.outerSteps+amount-boundary;
+      return remain<=4;
+    }
+  }
+  return true;
+}
+
+function getMovableTokenIds(){
+  if(!currentThrow || gameOver) return [];
+  const p=players[activePlayer];
+  return p.tokens.map((t,i)=>canMoveToken(p,t,currentThrow.value)?i:-1).filter(i=>i>=0);
+}
+
+function setStatus(message){$('status').textContent=message;}
+
+function seedMarkup(state){
+  const seeds=$('seeds'); seeds.innerHTML='';
+  for(let i=0;i<4;i++){
+    const s=document.createElement('div');
+    s.className='seed '+(state[i]===null?'hidden':state[i]?'white':'black');
+    s.textContent=state[i]===null?'?':(state[i]?'पांढरी':'काळी');
+    seeds.appendChild(s);
+  }
+}
+
+function passTurn(message){
+  currentThrow=null; highThrowStreak=0;
+  activePlayer=(activePlayer+1)%players.length;
+  renderBoard();
+  $('result').textContent='चाल: —';
+  $('rollBtn').disabled=false;
+  $('passBtn').disabled=true;
+  setStatus(message || `${players[activePlayer].name} खेळाडूची पाळी. कवड्या टाका.`);
+}
+
+async function rollDice(){
+  if(tossing || gameOver || currentThrow) return;
+  tossing=true; $('rollBtn').disabled=true; $('passBtn').disabled=true;
+  const states=[null,null,null,null]; seedMarkup(states);
+  $('result').textContent='कवड्या टाकत आहेत…';
+  const outcomes=[];
+  for(let i=0;i<4;i++){
+    await new Promise(resolve=>setTimeout(resolve,430));
+    const white=Math.random()<0.5;
+    outcomes.push(white);
+    states[i]=white; seedMarkup(states);
+    const seed=$('seeds').children[i]; if(seed) seed.classList.add('flip');
+  }
+  const whiteCount=outcomes.filter(Boolean).length;
+  const value=whiteCount===0?8:whiteCount;
+  tossing=false;
+
+  if(value===4 || value===8) highThrowStreak++; else highThrowStreak=0;
+  // एकाच पाळीत सलग तिसरा 4/8 आल्यास तो फेक रद्द मानला आहे.
+  if(highThrowStreak>=3){
+    $('result').textContent=`${value} — तिसरी सलग 4/8 फेक रद्द!`;
+    seedMarkup(outcomes);
+    setStatus('तिसरी सलग 4 किंवा 8 फेक रद्द झाली. पुढील खेळाडूची पाळी.');
+    await new Promise(resolve=>setTimeout(resolve,900));
+    passTurn(`${players[(activePlayer+1)%players.length].name} खेळाडूची पाळी.`);
+    return;
+  }
+
+  currentThrow={value,extra:(value===4||value===8),selected:null};
+  $('result').textContent=`चाल: ${value}  ${currentThrow.extra?'• पुन्हा कवड्या टाका':''}`;
+  const movable=getMovableTokenIds();
+  renderBoard();
+  if(movable.length===0){
+    setStatus(`${players[activePlayer].name}: ${value} चालण्यासाठी गोटी हलवता येत नाही. पाळी सोडा.`);
+    $('passBtn').disabled=false;
+  } else {
+    setStatus(`${players[activePlayer].name}: ${value} चाल. हलवायची गोटी निवडा.`);
+    $('passBtn').disabled=false;
+  }
+}
+
+function locationFor(player,token){return tokenPosition(player,token);}
+function captureAt(playerIndex,token){
+  const player=players[playerIndex];
+  const landing=locationFor(player,token);
+  if(SAFE_KEYS.has(keyOf(landing))) return false;
+  let captured=false;
+  players.forEach((opponent,oi)=>{
+    if(oi===playerIndex) return;
+    opponent.tokens.forEach(other=>{
+      if(other.done || other.inside) return;
+      const otherPos=locationFor(opponent,other);
+      if(same(landing,otherPos)){
+        other.outerSteps=0; other.inside=false; other.innerSteps=0;
+        captured=true;
+      }
+    });
+  });
+  if(captured) player.hasCaptured=true;
+  return captured;
+}
+
+function moveToken(playerIndex,tokenIndex){
+  if(gameOver || !currentThrow || playerIndex!==activePlayer) return;
+  const player=players[playerIndex], token=player.tokens[tokenIndex], amount=currentThrow.value;
+  if(!canMoveToken(player,token,amount)){
+    setStatus('या गोटीला इतकी चाल घेता येत नाही. दुसरी गोटी निवडा.'); return;
+  }
+  if(token.inside){
+    token.innerSteps+=amount;
+    if(token.innerSteps===4) token.done=true;
+  } else if(player.hasCaptured){
+    const boundary=outerBoundaryFor(token);
+    const end=token.outerSteps+amount;
+    if(end>=boundary){
+      token.inside=true;
+      token.innerSteps=end-boundary;
+      if(token.innerSteps===4) token.done=true;
+    } else token.outerSteps=end;
+  } else {
+    token.outerSteps+=amount;
+  }
+
+  const captured=!token.done && !token.inside ? captureAt(playerIndex,token) : false;
+  const extra=currentThrow.extra || captured;
+  currentThrow=null;
+  $('result').textContent=token.done?'गोटी मध्यभागी पोहोचली!':'चाल पूर्ण';
+  $('passBtn').disabled=true;
+  if(player.tokens.every(t=>t.done)){
+    gameOver=true; renderBoard(); $('rollBtn').disabled=true;
+    setStatus(`🏆 ${player.name} खेळाडू जिंकला! चारही गोट्या केंद्रात पोहोचल्या.`);
+    $('result').textContent='🏆 विजेता!'; return;
+  }
+  renderBoard();
+  if(extra){
+    setStatus(captured?`${player.name} ने विरोधी गोटी मारली! पुन्हा कवड्या टाका.`:`${player.name}: अतिरिक्त फेक! पुन्हा कवड्या टाका.`);
+    $('rollBtn').disabled=false;
+    $('result').textContent='अतिरिक्त फेक मिळाली!';
+  } else {
+    passTurn(`${players[(activePlayer+1)%players.length].name} खेळाडूची पाळी. कवड्या टाका.`);
+  }
+}
+
+$('rollBtn').addEventListener('click',rollDice);
+$('passBtn').addEventListener('click',()=>{
+  if(tossing || gameOver || !currentThrow) return;
+  const earnedExtra=currentThrow.extra;
+  currentThrow=null;
+  $('passBtn').disabled=true;
+  if(earnedExtra){
+    $('rollBtn').disabled=false;
+    $('result').textContent='अतिरिक्त फेक बाकी आहे';
+    setStatus(`${players[activePlayer].name}: 4/8 मुळे अतिरिक्त फेक. पुन्हा कवड्या टाका.`);
+    renderBoard();
+  } else {
+    passTurn(`${players[(activePlayer+1)%players.length].name} खेळाडूची पाळी. कवड्या टाका.`);
+  }
+});
+$('newBtn').addEventListener('click',()=>{createPlayers();seedMarkup([null,null,null,null]);$('result').textContent='चाल: —';$('rollBtn').disabled=false;$('passBtn').disabled=true;renderBoard();setStatus(`${players[activePlayer].name} खेळाडूची पाळी. कवड्या टाका.`);});
+$('playerMode').addEventListener('change',()=>$('newBtn').click());
+
+createPlayers();
+seedMarkup([null,null,null,null]);
+$('passBtn').disabled=true;
+renderBoard();
+setStatus(`${players[activePlayer].name} खेळाडूची पाळी. कवड्या टाका.`);
+</script>
+</body>
+</html>
 
