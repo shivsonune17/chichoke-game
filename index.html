@@ -1,162 +1,151 @@
 
 <!DOCTYPE html>
-<html lang="mr">
+<html>
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CHICHOKE GAME</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DRIVE MASTER</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#171717;color:white;font-family:Arial;text-align:center}
-h2{color:#ffc66d;margin:14px}
-#players{display:flex;justify-content:space-around;flex-wrap:wrap;gap:8px;padding:8px}
-.player{padding:9px 14px;border-radius:10px;background:#292929}
-#board{width:min(94vw,440px);aspect-ratio:1;margin:12px auto;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);background:#98602e;border:7px solid #603819;border-radius:8px;gap:3px;padding:4px}
-.cell{background:#f1d49a;border:1px solid #8a5528;display:flex;align-items:center;justify-content:center;position:relative;font-size:20px}
-.safe{background:#f5c66d;color:#b32323;font-weight:bold}
-.center{background:#603819;color:white;font-size:25px}
-.arrow{color:#245cbd;font-size:21px}
-.token{width:25px;height:25px;border-radius:50%;border:3px solid white;box-shadow:0 2px 5px #333;position:absolute;cursor:pointer}
-.red{background:#e53935}.blue{background:#1976d2}.green{background:#26a269}.yellow{background:#fbc02d}
-#controls{padding:12px}
-button,select{padding:12px 18px;border:0;border-radius:9px;font-size:16px;margin:5px}
-button{background:#ffb52e;color:#222;font-weight:bold}
-#seeds{font-size:30px;letter-spacing:8px;margin:12px}
-#message{color:#ffd27a;min-height:30px;padding:8px}
+body{margin:0;background:#151515;color:white;font-family:Arial;text-align:center;overflow:hidden}
+h2{margin:8px;color:#ffd34e}
+#game{width:100vw;height:70vh;display:block;background:#333}
+#info{display:flex;justify-content:space-around;padding:8px;font-size:18px}
+.controls{height:20vh;display:flex;justify-content:space-around;align-items:center}
+button{width:75px;height:65px;border:0;border-radius:15px;background:#f5b52e;font-size:25px;font-weight:bold;touch-action:none}
+.pedal{height:58px;width:85px;background:#329b54}
+#restart{width:auto;height:auto;padding:12px 25px;font-size:16px}
 </style>
 </head>
 <body>
-<h2>🎲 CHICHOKE GAME</h2>
-<div id="players">
-<div class="player">🔴 लाल</div><div class="player">🔵 निळा</div>
-<div class="player">🟢 हिरवा</div><div class="player">🟡 पिवळा</div>
+<h2>🚗 DRIVE MASTER</h2>
+<div id="info">
+<span>Score: <b id="score">0</b></span>
+<span>Speed: <b id="speed">0</b></span>
 </div>
-<select id="mode" onchange="startGame()">
-<option value="2">2 Players</option>
-<option value="4">4 Players</option>
-</select>
-<div id="board"></div>
-<div id="controls">
-<button onclick="toss()">TOSS करा</button>
-<div id="seeds">⚪ ⚫ ⚪ ⚫</div>
-<div id="message">Toss करा आणि तुमची सोंगटी निवडा.</div>
+<canvas id="game"></canvas>
+<div class="controls">
+<button id="left">◀</button>
+<button class="pedal" id="brake">BRAKE</button>
+<button class="pedal" id="gas">GAS</button>
+<button id="right">▶</button>
+</div>
+<div id="over" style="display:none">
+<h2>GAME OVER!</h2>
+<button id="restart">RESTART</button>
 </div>
 <script>
-const colors=["red","blue","green","yellow"];
-const names=["लाल","निळा","हिरवा","पिवळा"];
-const outer=[0,1,2,3,4,9,14,19,24,23,22,21,20,15,10,5];
-const inner=[6,7,8,13,18,17,16,11];
-const safe=[2,10,14,22,12];
-let cells=[],pieces=[],turn=0,players=2,score=0,bonus=false,canMove=false;
-let selected=null;
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+let W,H,carX,carY,speed=0,score=0,roadLine=0,traffic=[],gameOver=false;
+let keys={left:false,right:false,gas:false,brake:false};
 
-function startGame(){
- players=+document.getElementById("mode").value;
- turn=0;score=0;bonus=false;canMove=false;
- pieces=[];
- for(let p=0;p<players;p++){
-  for(let i=0;i<4;i++)pieces.push({p,i,step:-1,done:false});
- }
- draw();
- document.getElementById("message").innerText="लाल खेळाडू, Toss करा!";
- document.getElementById("seeds").innerText="⚪ ⚫ ⚪ ⚫";
+function resize(){
+ W=canvas.width=window.innerWidth;
+ H=canvas.height=window.innerHeight*.70;
+ carY=H*.76;
+ if(carX===undefined)carX=W/2;
 }
-function draw(){
- const board=document.getElementById("board");board.innerHTML="";
- cells=[];
- for(let n=0;n<25;n++){
-  let c=document.createElement("div");c.className="cell";
-  if(safe.includes(n)){c.classList.add("safe");c.innerText="✕"}
-  if(n===12){c.classList.add("center");c.innerText="★"}
-  if([2,14].includes(n))c.innerHTML="✕";
-  if(n===7)c.innerHTML="↑";
-  if(n===17)c.innerHTML="↓";
-  if(n===11)c.innerHTML="←";
-  if(n===13)c.innerHTML="→";
-  c.id="c"+n;board.appendChild(c);cells.push(c);
- }
- pieces.forEach((g,index)=>{
-  if(g.done)return;
-  let pos;
-  if(g.step<0){
-   pos=[0,4,20,24][g.p];
-  }else{
-   pos=getPosition(g);
-  }
-  let token=document.createElement("div");
-  token.className="token "+colors[g.p];
-  token.style.left=(g.i%2?55:12)+"%";
-  token.style.top=(Math.floor(g.i/2)?55:12)+"%";
-  token.onclick=()=>movePiece(index);
-  cells[pos].appendChild(token);
- });
+window.addEventListener("resize",resize);
+resize();
+
+function button(id,key){
+ let b=document.getElementById(id);
+ b.addEventListener("pointerdown",e=>{e.preventDefault();keys[key]=true});
+ b.addEventListener("pointerup",()=>keys[key]=false);
+ b.addEventListener("pointerleave",()=>keys[key]=false);
+ b.addEventListener("pointercancel",()=>keys[key]=false);
 }
-function getPosition(g){
- if(g.step<16){
-  let offset=[0,4,8,12][g.p];
-  return outer[(g.step+offset)%16];
- }
- if(g.step<24){
-  return inner[(g.step-16)%8];
- }
- return 12;
+button("left","left");
+button("right","right");
+button("gas","gas");
+button("brake","brake");
+
+function car(x,y,color){
+ ctx.fillStyle=color;
+ ctx.fillRect(x-17,y-30,34,60);
+ ctx.fillStyle="#111";
+ ctx.fillRect(x-13,y-18,26,19);
+ ctx.fillStyle="#9ee7ff";
+ ctx.fillRect(x-12,y-15,24,12);
+ ctx.fillStyle="#111";
+ ctx.fillRect(x-20,y-20,5,15);
+ ctx.fillRect(x+15,y-20,5,15);
+ ctx.fillRect(x-20,y+15,5,15);
+ ctx.fillRect(x+15,y+15,5,15);
+ ctx.fillStyle="#ffe36a";
+ ctx.fillRect(x-13,y-29,8,4);
+ ctx.fillRect(x+5,y-29,8,4);
 }
-function toss(){
- if(canMove){document.getElementById("message").innerText="आधी सोंगटी निवडा!";return}
- let whites=0,faces=[];
- for(let i=0;i<4;i++){
-  let w=Math.random()<.5; if(w)whites++;
-  faces.push(w?"⚪":"⚫");
- }
- document.getElementById("seeds").innerText=faces.join(" ");
- score=whites===0?8:whites;
- bonus=(score===4||score===8);
- canMove=true;
- document.getElementById("message").innerText=names[turn]+" खेळाडू: "+score+" घरांची चाल. सोंगटी निवडा.";
+
+function drawRoad(){
+ ctx.fillStyle="#257c3e";
+ ctx.fillRect(0,0,W,H);
+ let rw=W*.66,rx=(W-rw)/2;
+ ctx.fillStyle="#444";
+ ctx.fillRect(rx,0,rw,H);
+ ctx.fillStyle="#fff";
+ ctx.fillRect(rx+5,0,4,H);
+ ctx.fillRect(rx+rw-9,0,4,H);
+ ctx.strokeStyle="#ddd";
+ ctx.lineWidth=4;
+ ctx.setLineDash([30,25]);
+ ctx.lineDashOffset=-roadLine;
+ ctx.beginPath();
+ ctx.moveTo(W/2,0);
+ ctx.lineTo(W/2,H);
+ ctx.stroke();
+ ctx.setLineDash([]);
+ roadLine+=speed*1.5;
+ return {rx,rw};
 }
-function movePiece(index){
- if(!canMove)return;
- let g=pieces[index];
- if(g.p!==turn){document.getElementById("message").innerText="तुमची सोंगटी निवडा!";return}
- if(g.done)return;
- if(g.step===-1){
-  if(score!==1&&score!==4&&score!==8){
-   document.getElementById("message").innerText="सोंगटी बाहेर काढण्यासाठी 1, 4 किंवा 8 लागेल.";
-   return;
-  }
-  g.step=0;
- }else{
-  if(g.step+score>24){
-   document.getElementById("message").innerText="मध्यभागी जाण्यासाठी अचूक Toss पाहिजे.";
-   return;
-  }
-  g.step+=score;
+
+function spawn(){
+ if(traffic.length<3 && Math.random()<.018+speed*.0008){
+  let rw=W*.66,rx=(W-rw)/2;
+  let lane=Math.random()<.5?.32:.68;
+  traffic.push({x:rx+rw*lane,y:-70,color:["#e53935","#2980d9","#f1c40f"][Math.floor(Math.random()*3)]});
  }
- if(g.step===24){
-  g.done=true;
-  let won=pieces.filter(x=>x.p===g.p&&x.done).length;
-  if(won===4){document.getElementById("message").innerText=names[g.p]+" खेळाडू जिंकला! 🏆";canMove=false;draw();return}
- }
- capture(g);
- draw();
- canMove=false;
- if(!bonus){turn=(turn+1)%players}
- bonus=false;
- document.getElementById("message").innerText=names[turn]+" खेळाडू, Toss करा!";
 }
-function capture(g){
- if(g.step<0||g.step>=16)return;
- let pos=getPosition(g);
- if(safe.includes(pos))return;
- pieces.forEach(other=>{
-  if(other.p!==g.p&&!other.done&&other.step>=0&&other.step<16&&getPosition(other)===pos){
-   other.step=-1;
-   document.getElementById("message").innerText="सोंगटी मारली! पुन्हा Toss करा.";
-   bonus=true;
+
+function reset(){
+ carX=W/2;speed=0;score=0;traffic=[];
+ gameOver=false;
+ document.getElementById("over").style.display="none";
+ loop();
+}
+
+function loop(){
+ if(gameOver)return;
+ ctx.clearRect(0,0,W,H);
+ let road=drawRoad();
+ if(keys.gas)speed=Math.min(speed+0.12,10);
+ else speed=Math.max(speed-.025,0);
+ if(keys.brake)speed=Math.max(speed-.22,0);
+ if(keys.left)carX-=4+speed*.35;
+ if(keys.right)carX+=4+speed*.35;
+ carX=Math.max(road.rx+25,Math.min(road.rx+road.rw-25,carX));
+
+ spawn();
+ traffic.forEach(t=>{
+  t.y+=2+speed*.8;
+  car(t.x,t.y,t.color);
+  if(Math.abs(t.x-carX)<30&&Math.abs(t.y-carY)<48){
+   gameOver=true;
   }
  });
+ traffic=traffic.filter(t=>t.y<H+80);
+ car(carX,carY,"#18a9e8");
+ score+=speed*.03;
+ document.getElementById("score").innerText=Math.floor(score);
+ document.getElementById("speed").innerText=Math.floor(speed*15);
+ if(gameOver){
+  document.getElementById("over").style.display="block";
+  return;
+ }
+ requestAnimationFrame(loop);
 }
-startGame();
+document.getElementById("restart").onclick=reset;
+reset();
 </script>
 </body>
 </html>
